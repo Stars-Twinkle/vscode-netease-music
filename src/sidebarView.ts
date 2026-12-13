@@ -483,6 +483,11 @@ export class SidebarView implements vscode.WebviewViewProvider {
         this.post({ type: "queue", tracks: [...this.queue.list], index: this.queue.currentIndex, contextName: this.queue.name });
         break;
       case "clearQueue":
+        this.loadSeq++;
+        this.loading = false;
+        this.loadedTrackId = 0;
+        this.position = 0;
+        this.invalidStreak = 0;
         this.queue.set([], 0, "");
         this.playing = false;
         this.notice = undefined;
@@ -1218,8 +1223,10 @@ export class SidebarView implements vscode.WebviewViewProvider {
 
   private saveQueue(): void {
     const data = this.queue.toJSON();
-    const capped = data.tracks.length > 400 ? data.tracks.slice(0, 400) : data.tracks;
-    void this.ctx.globalState.update(KEYS.queue, { tracks: capped, index: data.index, contextName: data.contextName });
+    // Keep a bounded window containing the playing track.
+    const start = Math.max(0, data.index - 399);
+    const capped = data.tracks.slice(start, start + 400);
+    void this.ctx.globalState.update(KEYS.queue, { tracks: capped, index: data.index - start, contextName: data.contextName });
   }
 }
 

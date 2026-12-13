@@ -85,14 +85,9 @@ export class PlayQueue {
     const pos = this.order.indexOf(this.index);
     const nextPos = pos < 0 ? 0 : pos + 1;
     if (nextPos < this.order.length) return this.order[nextPos];
-    // 一轮放完，重新洗牌但避免与上一首重复
-    const last = this.index;
-    this.order = this.tracks.map((_, i) => i).filter((i) => i !== last);
-    for (let i = this.order.length - 1; i > 0; i -= 1) {
-      const j = Math.floor(Math.random() * (i + 1));
-      [this.order[i], this.order[j]] = [this.order[j], this.order[i]];
-    }
-    return this.order[0] ?? -1;
+    // 保留上一轮末曲作为第 0 项，跨轮切回上一首时仍有正确的前驱。
+    this.rebuildOrder();
+    return this.order[1] ?? -1;
   }
 
   /**
