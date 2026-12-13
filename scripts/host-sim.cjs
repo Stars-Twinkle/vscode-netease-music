@@ -237,6 +237,69 @@ async function main() {
   const commandIds = executedCommands.map((item) => item.id);
   console.log("✓ 已注册命令：", commandIds.join(", "));
 
+  // 队列持久化：超过 400 首时保留当前曲目并修正索引
+  {
+    const realFetch = global.fetch;
+    global.fetch = async () =>
+      new Response(
+        JSON.stringify({ code: 200, data: [{ id: 1, url: "https://m.example/a.mp3", br: 320000, type: "mp3", level: "exhigh" }] }),
+        { headers: { "content-type": "application/json" } },
+      );
+    const big = Array.from({ length: 500 }, (_, i) => ({
+      id: 10000 + i,
+      name: `队列回归 ${i + 1}`,
+      artists: ["测试"],
+      album: "",
+      coverUrl: "",
+      duration: 1000,
+    }));
+    await send({ type: "command", cmd: "playTracks", payload: { tracks: big, index: 499, contextName: "队列回归" } });
+    await waitFor(() => last("load") && last("load").track.id === 10499, 5000, "队列回归装载");
+    const saved = store.get("neteaseSidebar.queue");
+    if (!saved) throw new Error("未写入队列存档");
+    if (saved.tracks.length !== 400) throw new Error(`存档应为 400 首，实际 ${saved.tracks.length}`);
+    if (saved.index !== 399) throw new Error(`存档索引应为 399，实际 ${saved.index}`);
+    if (saved.tracks[399].id !== 10499) throw new Error("存档未保留当前曲目");
+    console.log("✓ 超过 400 首时保留当前曲目与索引");
+    global.fetch = realFetch;
+  }
+
+  // 清空队列：在途加载必须作废，不能再把歌曲加载回播放器
+  {
+    let release;
+    const realFetch = global.fetch;
+    global.fetch = () =>
+      new Promise((resolve) => {
+        release = () =>
+          resolve(
+            new Response(
+              JSON.stringify({ code: 200, data: [{ id: 1, url: "https://m.example/a.mp3", br: 320000, type: "mp3", level: "exhigh" }] }),
+              { headers: { "content-type": "application/json" } },
+            ),
+          );
+      });
+    const before = received.filter((item) => item.type === "load").length;
+    void send({
+      type: "command",
+      cmd: "playTracks",
+      payload: {
+        tracks: [{ id: 20001, name: "慢加载", artists: ["测试"], album: "", coverUrl: "", duration: 1000 }],
+        index: 0,
+        contextName: "慢加载",
+      },
+    });
+    await wait(150);
+    await send({ type: "command", cmd: "clearQueue" });
+    await wait(100);
+    if (release) release();
+    await wait(500);
+    const after = received.filter((item) => item.type === "load").length;
+    if (after !== before) throw new Error(`清空队列后仍发出了 ${after - before} 次 load`);
+    if (last("snapshot").snapshot.current !== null) throw new Error("清空后快照仍有当前曲目");
+    console.log("✓ 清空队列作废在途加载");
+    global.fetch = realFetch;
+  }
+
   console.log("\n宿主侧集成测试全部通过");
   extension.deactivate();
   process.exit(0);

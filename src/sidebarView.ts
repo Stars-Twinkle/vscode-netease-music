@@ -1223,7 +1223,7 @@ export class SidebarView implements vscode.WebviewViewProvider {
 
   private saveQueue(): void {
     const data = this.queue.toJSON();
-    // Keep a bounded window containing the playing track.
+    // 只保留包含当前曲目的窗口，避免存档索引越界导致当前歌曲丢失。
     const start = Math.max(0, data.index - 399);
     const capped = data.tracks.slice(start, start + 400);
     void this.ctx.globalState.update(KEYS.queue, { tracks: capped, index: data.index - start, contextName: data.contextName });
