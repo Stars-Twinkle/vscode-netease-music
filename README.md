@@ -107,3 +107,7 @@ node esbuild.mjs --smoke && node dist/smoke.cjs   # 接口冒烟测试
 ## 免责声明
 
 本项目仅供学习交流，音乐版权归网易云音乐及版权方所有。请勿用于商业用途，下载/缓存内容的传播风险由使用者自行承担。
+
+## 许可
+
+[MIT + No Capture License（MITNC-1.1）](LICENSE)，源码可用许可（source-available，非 OSI 开源）。
